@@ -1780,7 +1780,23 @@ INSTANTIATE_TEST_SUITE_P(TestCase, UIntVectorInstructionFoldingTest,
           "%2 = OpBitReverse %v2uint %v2uint_1_null\n" +
           "OpReturn\n" +
           "OpFunctionEnd",
-      2, {0x80000000, 0})
+      2, {0x80000000, 0}),
+    // Test case 13: Fold bitwise or if any component is NullConstant
+    InstructionFoldingCase<std::vector<uint32_t>>(
+      Header() + "%main = OpFunction %void None %void_func\n" +
+          "%main_lab = OpLabel\n" +
+          "%2 = OpBitwiseOr %v2uint %v2uint_1_null %v2uint_0x3f800000_0xbf800000\n" +
+          "OpReturn\n" +
+          "OpFunctionEnd",
+      2, {0x3f800001, 0xbf800000}),
+    // Test case 14: Fold bitwise xor if any component is NullConstant
+    InstructionFoldingCase<std::vector<uint32_t>>(
+      Header() + "%main = OpFunction %void None %void_func\n" +
+          "%main_lab = OpLabel\n" +
+          "%2 = OpBitwiseXor %v2uint %v2uint_0x3f800000_0xbf800000 %v2uint_1_null\n" +
+          "OpReturn\n" +
+          "OpFunctionEnd",
+      2, {0x3f800001, 0xbf800000})
 ));
 // clang-format on
 
@@ -6474,7 +6490,27 @@ INSTANTIATE_TEST_SUITE_P(FloatRedundantFoldingTest, GeneralInstructionFoldingTes
             "%2 = OpISub %int %3 %3\n" +
             "OpReturn\n" +
             "OpFunctionEnd",
-        2, INT_NULL_ID)
+        2, INT_NULL_ID),
+    // Test case 38: Don't fold 2.0 / -n (half)
+    InstructionFoldingCase<uint32_t>(
+        Header() + "%main = OpFunction %void None %void_func\n" +
+            "%main_lab = OpLabel\n" +
+            "%n = OpVariable %_ptr_half Function\n" +
+            "%3 = OpLoad %half %n\n" +
+            "%4 = OpFNegate %half %3\n" +
+            "%2 = OpFDiv %half %half_2 %4\n" +
+            "OpReturn\n" +
+            "OpFunctionEnd",
+        2, 0),
+    // Test case 39: Don't fold n / -n (cooperative matrix)
+    InstructionFoldingCase<uint32_t>(
+        Header() + "%main = OpFunction %void None %void_func\n" +
+            "%main_lab = OpLabel\n" +
+            "%3 = OpFNegate %float_coop_matrix %undef_float_coop_matrix\n" +
+            "%2 = OpFDiv %float_coop_matrix %undef_float_coop_matrix %3\n" +
+            "OpReturn\n" +
+            "OpFunctionEnd",
+        2, 0)
 ));
 
 INSTANTIATE_TEST_SUITE_P(DoubleRedundantFoldingTest, GeneralInstructionFoldingTest,
